@@ -103,3 +103,53 @@ class TextFormatter {
     return `[${entry.timestamp}] [${entry.level}] ${entry.message}`;
   }
 }
+
+class JsonFormatter {
+  format(entry) {
+    return JSON.stringify(entry);
+  }
+}
+
+class CustomFormatter {
+  constructor(formatFn) {
+    this.formatFn = formatFn;
+  }
+
+  format(entry) {
+    return this.formatFn(entry);
+  }
+}
+
+const defaultLogger = new Logger({ level: "DEBUG" });
+
+const add = withLogging((a, b) => a + b, { logger: defaultLogger, level: "INFO" });
+console.log(add(2, 3));
+
+const failing = withLogging(() => { throw new Error("something went wrong"); }, {
+  logger: defaultLogger,
+  logErrors: true
+});
+try { failing(); } catch {}
+
+const asyncFn = withLogging(async (x) => {
+  await new Promise(r => setTimeout(r, 50));
+  return x * 2;
+}, { logger: defaultLogger, level: "DEBUG" });
+asyncFn(5).then(r => console.log(r));
+
+const jsonLogger = new Logger({
+  level: "INFO",
+  formatter: new JsonFormatter(),
+  transports: [new ConsoleTransport(), new FileTransport("app.log")]
+});
+
+const tracked = withLogging((x) => x ** 2, { logger: jsonLogger, level: "INFO" });
+tracked(4);
+
+const customLogger = new Logger({
+  level: "DEBUG",
+  formatter: new CustomFormatter(e => `${e.level} | ${e.timestamp} | ${e.message} | duration: ${e.duration}ms`)
+});
+
+const measured = withLogging((a, b) => a * b, { logger: customLogger, level: "DEBUG" });
+measured(3, 7);
