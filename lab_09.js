@@ -76,3 +76,30 @@ function withLogging(fn, options = {}) {
     }
   };
 }
+
+class ConsoleTransport {
+  write(formatted, entry) {
+    if (entry.level === "ERROR") {
+      console.error(formatted);
+    } else {
+      console.log(formatted);
+    }
+  }
+}
+
+class FileTransport {
+  constructor(filename) {
+    this.filename = filename;
+    this.fs = require("fs");
+  }
+
+  write(formatted) {
+    this.fs.appendFileSync(this.filename, formatted + "\n");
+  }
+}
+
+class TextFormatter {
+  format(entry) {
+    return `[${entry.timestamp}] [${entry.level}] ${entry.message}`;
+  }
+}
