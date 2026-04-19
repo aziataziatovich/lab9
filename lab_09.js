@@ -29,3 +29,50 @@ class Logger {
   info(message, meta) { this.log("INFO", message, meta); }
   error(message, meta) { this.log("ERROR", message, meta); }
 }
+
+function withLogging(fn, options = {}) {
+  const logger = options.logger || new Logger();
+  const level = options.level || "INFO";
+  const logErrors = options.logErrors ?? true;
+
+  function logCall(args, result, duration, error) {
+    if (error) {
+      if (logErrors) {
+        logger.error(`${fn.name} threw an error`, {
+          args,
+          error: error.message,
+          duration
+        });
+      }
+      return;
+    }
+
+    logger.log(level, `${fn.name} called`, { args, result, duration });
+  }
+
+  if (fn.constructor.name === "AsyncFunction") {
+    return async function(...args) {
+      const start = Date.now();
+      try {
+        const result = await fn(...args);
+        logCall(args, result, Date.now() - start, null);
+        return result;
+      } catch (err) {
+        logCall(args, null, Date.now() - start, err);
+        throw err;
+      }
+    };
+  }
+
+  return function(...args) {
+    const start = Date.now();
+    try {
+      const result = fn(...args);
+      logCall(args, result, Date.now() - start, null);
+      return result;
+    } catch (err) {
+      logCall(args, null, Date.now() - start, err);
+      throw err;
+    }
+  };
+}
